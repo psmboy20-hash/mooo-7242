@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import TopBar from '../components/TopBar';
 import { brands, engagementData } from '../lib/mockData';
 import { FileBarChart, Download, Printer, Share2, TrendingUp, Award } from 'lucide-react';
 import { RadarChart, PolarGrid, PolarAngleAxis, Radar, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import DateRangePicker, { DateRange, getDateRangeFromDays } from '../components/DateRangePicker';
 
 const radarData = [
   { subject: '팔로워 규모', allincrew: 30, avg: 65 },
@@ -26,6 +28,13 @@ const swotData = {
 };
 
 export default function Reports() {
+  const [dateRange, setDateRange] = useState<DateRange>(() => getDateRangeFromDays(0));
+  const [activeDays, setActiveDays] = useState<number | null>(0);
+
+  const reportPeriodLabel = activeDays === 0
+    ? '전체 기간'
+    : `${dateRange.start.replace(/-/g,'.')} – ${dateRange.end.replace(/-/g,'.')}`;
+
   return (
     <div className="animate-fadeUp">
       <TopBar title="벤치마킹 리포트" subtitle="경쟁사 대비 Allincrew SNS 성과 분석" />
@@ -35,8 +44,15 @@ export default function Reports() {
         <div style={{ background: 'var(--color-bg-card)', border: '1px solid var(--color-border)', borderRadius: 4, padding: '20px 28px', display: 'flex', alignItems: 'center', gap: 16 }}>
           <FileBarChart size={24} color="var(--color-primary)" />
           <div style={{ flex: 1 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 600 }}>2025년 5월 SNS 벤치마킹 리포트</div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>분석 대상: 29CM, W컨셉, 무신사, 더바넷 | 기간: 2025.05.01–05.31</div>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 600 }}>SNS 벤치마킹 리포트</div>
+            <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span>분석 대상: 더바넷, 파사드패턴 | 기간: {reportPeriodLabel}</span>
+              <DateRangePicker
+                range={dateRange}
+                activeDays={activeDays}
+                onChange={(r, days) => { setDateRange(r); setActiveDays(days); }}
+              />
+            </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', border: '1px solid var(--color-border)', borderRadius: 3, background: 'transparent', cursor: 'pointer', fontSize: 12 }}>

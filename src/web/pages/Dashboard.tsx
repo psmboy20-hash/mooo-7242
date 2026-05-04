@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import TopBar from '../components/TopBar';
 import KpiCard from '../components/KpiCard';
 import { kpiData, monthlyFollowerData, engagementData, trendingHashtags, contentPerformance } from '../lib/mockData';
@@ -6,6 +7,7 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
+import DateRangePicker, { DateRange, getDateRangeFromDays, filterByDateRange } from '../components/DateRangePicker';
 
 const COLORS = {
   allincrew: '#C41E3A',
@@ -15,11 +17,45 @@ const COLORS = {
   thebarnet: '#D4AF37',
 };
 
+// monthlyFollowerData에 date 추가 (2026년 기준으로 매핑)
+const MONTH_MAP: Record<string, string> = {
+  Jan:'2026-01-01', Feb:'2026-02-01', Mar:'2026-03-01',
+  Apr:'2026-04-01', May:'2026-05-01', Jun:'2026-06-01',
+};
+
 export default function Dashboard() {
+  const [dateRange, setDateRange] = useState<DateRange>(() => getDateRangeFromDays(0));
+  const [activeDays, setActiveDays] = useState<number | null>(0);
+
+  const filteredFollower = monthlyFollowerData.filter(d => {
+    const dt = MONTH_MAP[d.month] || '';
+    return !dt || (dt >= dateRange.start && dt <= dateRange.end);
+  });
+
+  const filteredEngagement = engagementData.filter(d => {
+    const dt = MONTH_MAP[d.month] || '';
+    return !dt || (dt >= dateRange.start && dt <= dateRange.end);
+  });
+
+  const filteredContent = filterByDateRange(contentPerformance, dateRange);
+
   return (
     <div className="animate-fadeUp">
       <TopBar title="대시보드" subtitle="Allincrew SNS 인텔리전스 — 실시간 현황" />
       <div style={{ padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: 28 }}>
+
+        {/* Period filter */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 12, color: 'var(--color-text-muted)', fontWeight: 500 }}>기간</span>
+          <DateRangePicker
+            range={dateRange}
+            activeDays={activeDays}
+            onChange={(r, days) => { setDateRange(r); setActiveDays(days); }}
+          />
+          <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
+            · 콘텐츠 {filteredContent.length}건
+          </span>
+        </div>
 
         {/* KPI Row */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
@@ -35,21 +71,27 @@ export default function Dashboard() {
           <div style={{ background: 'var(--color-bg-card)', border: '1px solid var(--color-border)', borderRadius: 4, padding: '20px 24px' }}>
             <div style={{ marginBottom: 16 }}>
               <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>팔로워 추이 — 경쟁사 비교</h2>
-              <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>최근 6개월 / Instagram</p>
+              <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>
+                {filteredFollower.length > 0 ? `${filteredFollower[0].month} – ${filteredFollower[filteredFollower.length-1].month}` : '데이터 없음'} / Instagram
+              </p>
             </div>
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={monthlyFollowerData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}K` : v} />
-                <Tooltip formatter={(v: number) => v.toLocaleString()} contentStyle={{ fontFamily: 'var(--font-body)', fontSize: 12, borderRadius: 4, border: '1px solid var(--color-border)' }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="allincrew" stroke={COLORS.allincrew} strokeWidth={2.5} dot={false} name="Allincrew" />
-                <Line type="monotone" dataKey="thebarnet" stroke={COLORS.thebarnet} strokeWidth={1.5} dot={false} name="더바넷" strokeDasharray="4 2" />
-                <Line type="monotone" dataKey="wconcept" stroke={COLORS.wconcept} strokeWidth={1.5} dot={false} name="W컨셉" strokeDasharray="4 2" />
-                <Line type="monotone" dataKey="cm29" stroke={COLORS.cm29} strokeWidth={1.5} dot={false} name="29CM" strokeDasharray="4 2" />
-              </LineChart>
-            </ResponsiveContainer>
+            {filteredFollower.length > 0 ? (
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart data={filteredFollower}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}K` : v} />
+                  <Tooltip formatter={(v: number) => v.toLocaleString()} contentStyle={{ fontFamily: 'var(--font-body)', fontSize: 12, borderRadius: 4, border: '1px solid var(--color-border)' }} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Line type="monotone" dataKey="allincrew" stroke={COLORS.allincrew} strokeWidth={2.5} dot={false} name="Allincrew" />
+                  <Line type="monotone" dataKey="thebarnet" stroke={COLORS.thebarnet} strokeWidth={1.5} dot={false} name="더바넷" strokeDasharray="4 2" />
+                  <Line type="monotone" dataKey="wconcept" stroke={COLORS.wconcept} strokeWidth={1.5} dot={false} name="W컨셉" strokeDasharray="4 2" />
+                  <Line type="monotone" dataKey="cm29" stroke={COLORS.cm29} strokeWidth={1.5} dot={false} name="29CM" strokeDasharray="4 2" />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)', fontSize: 13 }}>선택 기간 내 데이터 없음</div>
+            )}
           </div>
 
           {/* Trending hashtags */}
@@ -84,44 +126,54 @@ export default function Dashboard() {
           <div style={{ background: 'var(--color-bg-card)', border: '1px solid var(--color-border)', borderRadius: 4, padding: '20px 24px' }}>
             <div style={{ marginBottom: 16 }}>
               <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>인게이지먼트율 비교</h2>
-              <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>최근 6개월 평균 (%)</p>
+              <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>
+                {filteredEngagement.length > 0 ? `${filteredEngagement[0].month} – ${filteredEngagement[filteredEngagement.length-1].month}` : '데이터 없음'} / 평균 (%)
+              </p>
             </div>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={engagementData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} unit="%" />
-                <Tooltip formatter={(v: number) => `${v}%`} contentStyle={{ fontSize: 12, borderRadius: 4, border: '1px solid var(--color-border)' }} />
-                <Bar dataKey="allincrew" fill={COLORS.allincrew} name="Allincrew" radius={[2,2,0,0]} />
-                <Bar dataKey="thebarnet" fill={COLORS.thebarnet} name="더바넷" radius={[2,2,0,0]} />
-                <Bar dataKey="wconcept" fill={COLORS.wconcept} name="W컨셉" radius={[2,2,0,0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {filteredEngagement.length > 0 ? (
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={filteredEngagement}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} unit="%" />
+                  <Tooltip formatter={(v: number) => `${v}%`} contentStyle={{ fontSize: 12, borderRadius: 4, border: '1px solid var(--color-border)' }} />
+                  <Bar dataKey="allincrew" fill={COLORS.allincrew} name="Allincrew" radius={[2,2,0,0]} />
+                  <Bar dataKey="thebarnet" fill={COLORS.thebarnet} name="더바넷" radius={[2,2,0,0]} />
+                  <Bar dataKey="wconcept" fill={COLORS.wconcept} name="W컨셉" radius={[2,2,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div style={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)', fontSize: 13 }}>선택 기간 내 데이터 없음</div>
+            )}
           </div>
 
           {/* Recent content */}
           <div style={{ background: 'var(--color-bg-card)', border: '1px solid var(--color-border)', borderRadius: 4, padding: '20px 24px' }}>
             <div style={{ marginBottom: 16 }}>
               <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>최근 주목 콘텐츠</h2>
-              <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>경쟁사 포함 성과 상위</p>
+              <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>경쟁사 포함 성과 상위 · {filteredContent.length}건</p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {contentPerformance.slice(0,4).map(c => (
-                <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--color-border)' }}>
-                  <img src={c.img} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 2 }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
-                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>
-                      {c.brand} · {c.platform} · {c.type}
+            {filteredContent.length === 0 ? (
+              <div style={{ padding: '40px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 13 }}>선택 기간 내 콘텐츠 없음</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {filteredContent.slice(0,4).map(c => (
+                  <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--color-border)' }}>
+                    <img src={c.img} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 2 }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
+                      <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>
+                        {c.brand} · {c.platform} · {c.type}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-primary)', fontFamily: 'var(--font-mono)' }}>ER {c.er}%</div>
+                      <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>❤ {c.likes.toLocaleString()}</div>
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-primary)', fontFamily: 'var(--font-mono)' }}>ER {c.er}%</div>
-                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>❤ {c.likes.toLocaleString()}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

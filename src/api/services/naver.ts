@@ -29,8 +29,8 @@ export interface NaverSearchResult {
   type: string;
 }
 
-async function naverSearch(type: 'blog' | 'cafearticle' | 'news', query: string, display = 10, sort: 'sim' | 'date' = 'date'): Promise<NaverSearchResult> {
-  const url = `${NAVER_BASE}/${type}?query=${encodeURIComponent(query)}&display=${display}&sort=${sort}`;
+async function naverSearch(type: 'blog' | 'cafearticle' | 'news', query: string, display = 10, sort: 'sim' | 'date' = 'date', start = 1): Promise<NaverSearchResult> {
+  const url = `${NAVER_BASE}/${type}?query=${encodeURIComponent(query)}&display=${display}&start=${start}&sort=${sort}`;
   const res = await fetch(url, { headers: getHeaders() });
   const data = await res.json() as any;
 
@@ -46,16 +46,17 @@ async function naverSearch(type: 'blog' | 'cafearticle' | 'news', query: string,
   };
 }
 
-// Get brand mentions across blog + cafe
-export async function getBrandMentions(brandName: string): Promise<{
+// Get brand mentions across blog + cafe (display: how many items to fetch, max 100)
+export async function getBrandMentions(brandName: string, display = 30): Promise<{
   blog: NaverSearchResult;
   cafe: NaverSearchResult;
   totalMentions: number;
   recentItems: NaverItem[];
 }> {
+  const fetchCount = Math.min(display, 100);
   const [blog, cafe] = await Promise.all([
-    naverSearch('blog', brandName, 10, 'date'),
-    naverSearch('cafearticle', brandName, 10, 'date'),
+    naverSearch('blog', brandName, fetchCount, 'date'),
+    naverSearch('cafearticle', brandName, fetchCount, 'date'),
   ]);
 
   const allItems = [...blog.items, ...cafe.items]
@@ -63,8 +64,7 @@ export async function getBrandMentions(brandName: string): Promise<{
       const da = a.postdate || a.pubDate || '';
       const db = b.postdate || b.pubDate || '';
       return db.localeCompare(da);
-    })
-    .slice(0, 10);
+    });
 
   return {
     blog,

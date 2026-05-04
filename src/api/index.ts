@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { searchChannels, getChannelVideos, searchVideos, getTrendingFashionVideos, getChannel } from './services/youtube';
-import { getIGProfile, getBatchProfiles, getSimilarAccounts, getUserStories } from './services/instagram';
+import { getIGProfile, getIGProfiles } from './services/instagram';
 import { getBrandMentions, getKeywordTrends, getBrandReviews, getBrandNews } from './services/naver';
 
 const app = new Hono().basePath('api');
@@ -91,22 +91,16 @@ app.post('/instagram/profiles', async (c) => {
   const body = await c.req.json();
   const usernames: string[] = body.usernames || [];
   try {
-    const profiles = await getBatchProfiles(usernames);
+    const profiles = await getIGProfiles(usernames);
     return c.json({ ok: true, data: profiles });
   } catch (e: any) {
     return c.json({ ok: false, error: e.message }, 500);
   }
 });
 
-// Similar accounts
+// Similar accounts — placeholder (no longer using RapidAPI)
 app.get('/instagram/similar/:username', async (c) => {
-  const username = c.req.param('username');
-  try {
-    const similar = await getSimilarAccounts(username);
-    return c.json({ ok: true, data: similar });
-  } catch (e: any) {
-    return c.json({ ok: false, error: e.message }, 500);
-  }
+  return c.json({ ok: true, data: [] });
 });
 
 // ─── NAVER ROUTES ────────────────────────────────────────────
@@ -114,8 +108,9 @@ app.get('/instagram/similar/:username', async (c) => {
 // Brand mentions (blog + cafe)
 app.get('/naver/mentions/:brand', async (c) => {
   const brand = c.req.param('brand');
+  const display = parseInt(c.req.query('display') || '50');
   try {
-    const data = await getBrandMentions(brand);
+    const data = await getBrandMentions(brand, display);
     return c.json({ ok: true, data });
   } catch (e: any) {
     return c.json({ ok: false, error: e.message }, 500);
@@ -211,3 +206,26 @@ app.get('/influencer/search', async (c) => {
 });
 
 export default app;
+
+// ─── Product search routes ────────────────────────────────────
+import { searchMusinsa, search29CM, searchAllPlatforms } from './services/products';
+
+app.get('/products/search', async (c) => {
+  const keyword = c.req.query('keyword') || '';
+  const source = c.req.query('source') || 'all';
+  if (!keyword) return c.json({ ok: false, error: 'keyword required' }, 400);
+  try {
+    if (source === 'musinsa') {
+      const data = await searchMusinsa(keyword);
+      return c.json({ ok: true, data });
+    } else if (source === '29cm') {
+      const data = await search29CM(keyword);
+      return c.json({ ok: true, data });
+    } else {
+      const data = await searchAllPlatforms(keyword);
+      return c.json({ ok: true, data });
+    }
+  } catch (e: any) {
+    return c.json({ ok: false, error: e.message }, 500);
+  }
+});

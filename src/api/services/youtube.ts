@@ -143,15 +143,17 @@ export async function searchVideos(query: string, maxResults = 12, order: 'relev
 
 // Get trending/popular videos in Fashion category (ID: 26)
 export async function getTrendingFashionVideos(maxResults = 12): Promise<YTVideo[]> {
+  // Always search for fashion/style content (category ID 26 = Entertainment, not Fashion)
+  // Use keyword search for reliable fashion content
+  try {
+    const results = await searchVideos('패션 코디 스타일링 OOTD', maxResults, 'viewCount');
+    if (results.length > 0) return results;
+  } catch {}
+
   const key = getKey();
-  const url = `${YT_BASE}/videos?part=statistics,contentDetails,snippet&chart=mostPopular&videoCategoryId=26&regionCode=KR&maxResults=${maxResults}&key=${key}`;
+  const url = `${YT_BASE}/videos?part=statistics,contentDetails,snippet&chart=mostPopular&regionCode=KR&maxResults=${maxResults}&key=${key}`;
   const res = await fetch(url);
   const data = await res.json() as any;
-
-  if (!data.items?.length) {
-    // Fallback: search for fashion
-    return searchVideos('패션 코디 2025', maxResults, 'viewCount');
-  }
 
   return (data.items || []).map((v: any) => ({
     id: v.id,
